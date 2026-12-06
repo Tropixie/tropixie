@@ -1,17 +1,25 @@
-import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+import { useSectionContent } from '../hooks/useSectionContent'
 
 export default function Stats() {
-  const [stats, setStats] = useState([])
+  const { data: stats, isLoading } = useSectionContent('stats', [])
 
-  useEffect(() => {
-    fetch('/api/content')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.stats?.length > 0) setStats(data.stats)
-      })
-      .catch(() => { })
-  }, [])
+  if (isLoading && stats.length === 0) {
+    return (
+      <section className="relative py-3 sm:py-4 lg:py-5 overflow-hidden text-slate-800 bg-transparent">
+        <div className="relative z-10 w-[96%] xl:w-[94%] 2xl:w-[92%] max-w-[1720px] mx-auto px-2 sm:px-4 lg:px-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 lg:gap-5">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="bg-white/70 backdrop-blur-md rounded-2xl p-5 sm:p-6 border border-white/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] h-28 sm:h-32 animate-pulse"
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   if (!stats || stats.length === 0) return null
 

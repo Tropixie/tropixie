@@ -1,119 +1,49 @@
-import SiteContent from '../models/model.siteContent.js'
 import cloudinary from '../config/cloudinary.js'
+import Hero from '../models/model.hero.js'
+import About from '../models/model.about.js'
+import Stat from '../models/model.stat.js'
+import Service from '../models/model.service.js'
+import Showreel from '../models/model.showreel.js'
+import Team from '../models/model.team.js'
+import Contact from '../models/model.contact.js'
+import { getCachedSection, setSectionCache, setSectionCacheHeaders } from '../utils/sectionCache.js'
+import { ensureMigrated } from '../utils/migrateContent.js'
+import { loadHero } from './controller.hero.js'
+import { loadAbout } from './controller.about.js'
+import { loadStats } from './controller.stats.js'
+import { loadServices } from './controller.services.js'
+import { loadShowreel } from './controller.showreel.js'
+import { loadTeam } from './controller.team.js'
+import { loadContact } from './controller.contact.js'
 
-// Helper: get or create the single site content document
-const getContent = async () => {
-  let content = await SiteContent.findOne()
-  if (!content) {
-    content = await SiteContent.create({})
-  }
-  return content
+export const warmAllContent = async (forceFresh = false) => {
+  await ensureMigrated()
+  const [hero, about, stats, services, showreel, team, contact] = await Promise.all([
+    getCachedSection('hero', loadHero, forceFresh),
+    getCachedSection('about', loadAbout, forceFresh),
+    getCachedSection('stats', loadStats, forceFresh),
+    getCachedSection('services', loadServices, forceFresh),
+    getCachedSection('showreel', loadShowreel, forceFresh),
+    getCachedSection('team', loadTeam, forceFresh),
+    getCachedSection('contact', loadContact, forceFresh),
+  ])
+
+  return { hero, about, stats, services, showreel, team, contact }
 }
 
-// GET /api/content — public
+// GET /api/content — combined public/admin endpoint reading from split section caches
 export const getAllContent = async (req, res) => {
   try {
-    const content = await getContent()
+    const isFresh = req.query.fresh === '1'
+    const content = await warmAllContent(isFresh)
+    setSectionCacheHeaders(res, isFresh)
     res.json(content)
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message })
   }
 }
 
-// PUT /api/content/hero — update hero video
-export const updateHero = async (req, res) => {
-  try {
-    const { youtubeId } = req.body
-    const content = await getContent()
-    content.hero.youtubeId = youtubeId
-    await content.save()
-    res.json({ message: 'Hero updated', hero: content.hero })
-  } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message })
-  }
-}
-
-// PUT /api/content/about
-export const updateAbout = async (req, res) => {
-  try {
-    const { images, aboutText, whyChooseUsText } = req.body
-    const content = await getContent()
-    if (images !== undefined) content.about.images = images
-    if (aboutText !== undefined) content.about.aboutText = aboutText
-    if (whyChooseUsText !== undefined) content.about.whyChooseUsText = whyChooseUsText
-    await content.save()
-    res.json({ message: 'About updated', about: content.about })
-  } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message })
-  }
-}
-
-// PUT /api/content/stats
-export const updateStats = async (req, res) => {
-  try {
-    const { stats } = req.body // array of { title, subtitle }
-    const content = await getContent()
-    content.stats = stats
-    await content.save()
-    res.json({ message: 'Stats updated', stats: content.stats })
-  } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message })
-  }
-}
-
-// PUT /api/content/services
-export const updateServices = async (req, res) => {
-  try {
-    const { services } = req.body
-    const content = await getContent()
-    content.services = services
-    await content.save()
-    res.json({ message: 'Services updated', services: content.services })
-  } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message })
-  }
-}
-
-// PUT /api/content/showreel
-export const updateShowreel = async (req, res) => {
-  try {
-    const { showreel } = req.body // array of { youtubeId, title }
-    const content = await getContent()
-    content.showreel = showreel
-    await content.save()
-    res.json({ message: 'Showreel updated', showreel: content.showreel })
-  } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message })
-  }
-}
-
-// PUT /api/content/team
-export const updateTeam = async (req, res) => {
-  try {
-    const { team } = req.body
-    const content = await getContent()
-    content.team = team
-    await content.save()
-    res.json({ message: 'Team updated', team: content.team })
-  } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message })
-  }
-}
-
-// PUT /api/content/contact
-export const updateContact = async (req, res) => {
-  try {
-    const { tagline } = req.body
-    const content = await getContent()
-    content.contact.tagline = tagline
-    await content.save()
-    res.json({ message: 'Contact updated', contact: content.contact })
-  } catch (err) {
-    res.status(500).json({ message: 'Server error', error: err.message })
-  }
-}
-
-// POST /api/upload — upload image to Cloudinary via stream
+// POST /api/content/upload — upload image to Cloudinary via stream
 export const uploadImage = async (req, res) => {
   try {
     if (!req.file) {
@@ -139,7 +69,7 @@ export const uploadImage = async (req, res) => {
   }
 }
 
-// DELETE /api/upload/:publicId — delete from Cloudinary
+// DELETE /api/content/upload/:publicId — delete from Cloudinary
 export const deleteImage = async (req, res) => {
   try {
     const { publicId } = req.params
@@ -151,13 +81,12 @@ export const deleteImage = async (req, res) => {
   }
 }
 
-// POST /api/content/seed — seeds default content from hardcoded data
+// POST /api/content/seed — seeds default content across all section collections
 export const seedContent = async (req, res) => {
   try {
-    let content = await SiteContent.findOne()
     const payload = {
       hero: {
-        youtubeId: 'dQw4w9WgXcQ', // default placeholder
+        youtubeId: 'dQw4w9WgXcQ',
       },
       about: {
         images: [
@@ -176,51 +105,76 @@ export const seedContent = async (req, res) => {
         ],
       },
       stats: [
-        { title: '100%', subtitle: 'Satisfaction' },
-        { title: '4+', subtitle: 'Clients Delivered' },
-        { title: 'Premium', subtitle: 'Quality' },
+        { title: '100%', subtitle: 'Satisfaction', order: 0 },
+        { title: '4+', subtitle: 'Clients Delivered', order: 1 },
+        { title: 'Premium', subtitle: 'Quality', order: 2 },
       ],
       services: [
-        { title: 'Concept & Script Development', shortDesc: 'We craft strong concepts and engaging scripts tailored to your vision, ensuring a clear and impactful storytelling foundation.', fullDesc: 'We craft strong concepts and engaging scripts tailored to your vision, ensuring a clear and impactful storytelling foundation.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s1' }, externalLink: '' },
-        { title: '3D Modeling', shortDesc: 'We create detailed and production-ready 3D models, including characters, props, and environments with high visual accuracy.', fullDesc: 'We create detailed and production-ready 3D models, including characters, props, and environments with high visual accuracy.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s2' }, externalLink: '' },
-        { title: 'Rigging', shortDesc: 'Our team builds efficient rigging systems that allow smooth, natural, and expressive character movements for animation.', fullDesc: 'Our team builds efficient rigging systems that allow smooth, natural, and expressive character movements for animation.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s3' }, externalLink: '' },
-        { title: 'Lighting & Compositing', shortDesc: 'We enhance every scene with cinematic lighting and advanced compositing techniques, delivering polished and visually rich results.', fullDesc: 'We enhance every scene with cinematic lighting and advanced compositing techniques, delivering polished and visually rich results.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s4' }, externalLink: '' },
-        { title: 'Animation', shortDesc: 'We produce high-quality 3D animation—from stylized storytelling to realistic motion—designed to captivate and engage your audience.', fullDesc: 'We produce high-quality 3D animation—from stylized storytelling to realistic motion—designed to captivate and engage your audience.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s5' }, externalLink: '' },
-        { title: 'VFX & Motion Graphics', shortDesc: 'We create compelling visual effects and modern motion graphics that add depth, energy, and professionalism to your content.', fullDesc: 'We create compelling visual effects and modern motion graphics that add depth, energy, and professionalism to your content.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s6' }, externalLink: '' },
-        { title: 'Sound Design & Dubbing', shortDesc: 'We provide complete audio solutions, including voice-over, sound design, and dubbing, ensuring a seamless and immersive experience.', fullDesc: 'We provide complete audio solutions, including voice-over, sound design, and dubbing, ensuring a seamless and immersive experience.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s7' }, externalLink: '' },
-        { title: 'AI-Powered Services', shortDesc: 'By integrating AI-driven tools and workflows, we accelerate production, enhance creativity, and deliver innovative, future-ready content.', fullDesc: 'By integrating AI-driven tools and workflows, we accelerate production, enhance creativity, and deliver innovative, future-ready content.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s8' }, externalLink: '' },
-        { title: 'Premium 3D Printing', shortDesc: 'Industrial-grade custom 3D printing.', fullDesc: 'Bring your digital models into the physical world. We offer high-precision, industrial-grade 3D printing services for prototypes, miniatures, and custom models with incredible detail and durability.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s9' }, externalLink: 'https://catalog.nextapsolutions.com/whatsapp-store/TropixieMiniature' },
+        { title: 'Concept & Script Development', shortDesc: 'We craft strong concepts and engaging scripts tailored to your vision, ensuring a clear and impactful storytelling foundation.', fullDesc: 'We craft strong concepts and engaging scripts tailored to your vision, ensuring a clear and impactful storytelling foundation.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s1' }, externalLink: '', order: 0 },
+        { title: '3D Modeling', shortDesc: 'We create detailed and production-ready 3D models, including characters, props, and environments with high visual accuracy.', fullDesc: 'We create detailed and production-ready 3D models, including characters, props, and environments with high visual accuracy.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s2' }, externalLink: '', order: 1 },
+        { title: 'Rigging', shortDesc: 'Our team builds efficient rigging systems that allow smooth, natural, and expressive character movements for animation.', fullDesc: 'Our team builds efficient rigging systems that allow smooth, natural, and expressive character movements for animation.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s3' }, externalLink: '', order: 2 },
+        { title: 'Lighting & Compositing', shortDesc: 'We enhance every scene with cinematic lighting and advanced compositing techniques, delivering polished and visually rich results.', fullDesc: 'We enhance every scene with cinematic lighting and advanced compositing techniques, delivering polished and visually rich results.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s4' }, externalLink: '', order: 3 },
+        { title: 'Animation', shortDesc: 'We produce high-quality 3D animation—from stylized storytelling to realistic motion—designed to captivate and engage your audience.', fullDesc: 'We produce high-quality 3D animation—from stylized storytelling to realistic motion—designed to captivate and engage your audience.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s5' }, externalLink: '', order: 4 },
+        { title: 'VFX & Motion Graphics', shortDesc: 'We create compelling visual effects and modern motion graphics that add depth, energy, and professionalism to your content.', fullDesc: 'We create compelling visual effects and modern motion graphics that add depth, energy, and professionalism to your content.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s6' }, externalLink: '', order: 5 },
+        { title: 'Sound Design & Dubbing', shortDesc: 'We provide complete audio solutions, including voice-over, sound design, and dubbing, ensuring a seamless and immersive experience.', fullDesc: 'We provide complete audio solutions, including voice-over, sound design, and dubbing, ensuring a seamless and immersive experience.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s7' }, externalLink: '', order: 6 },
+        { title: 'AI-Powered Services', shortDesc: 'By integrating AI-driven tools and workflows, we accelerate production, enhance creativity, and deliver innovative, future-ready content.', fullDesc: 'By integrating AI-driven tools and workflows, we accelerate production, enhance creativity, and deliver innovative, future-ready content.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s8' }, externalLink: '', order: 7 },
+        { title: 'Premium 3D Printing', shortDesc: 'Industrial-grade custom 3D printing.', fullDesc: 'Bring your digital models into the physical world. We offer high-precision, industrial-grade 3D printing services for prototypes, miniatures, and custom models with incredible detail and durability.', icon: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_s9' }, externalLink: 'https://catalog.nextapsolutions.com/whatsapp-store/TropixieMiniature', order: 8 },
       ],
       showreel: [
-        { youtubeId: 'dQw4w9WgXcQ', title: 'Project 1', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show1' } },
-        { youtubeId: 'tgbNymZ7vqY', title: 'Project 2', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show2' } },
-        { youtubeId: 'jNQXAC9IVRw', title: 'Project 3', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show3' } },
-        { youtubeId: '3JZ_D3ELwOQ', title: 'Project 4', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show4' } },
-        { youtubeId: 'V-_O7nl0Ii0', title: 'Project 5', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show5' } },
-        { youtubeId: 'YQHsXMglC9A', title: 'Project 6', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show6' } },
+        { youtubeId: 'dQw4w9WgXcQ', title: 'Project 1', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show1' }, order: 0 },
+        { youtubeId: 'tgbNymZ7vqY', title: 'Project 2', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show2' }, order: 1 },
+        { youtubeId: 'jNQXAC9IVRw', title: 'Project 3', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show3' }, order: 2 },
+        { youtubeId: '3JZ_D3ELwOQ', title: 'Project 4', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show4' }, order: 3 },
+        { youtubeId: 'V-_O7nl0Ii0', title: 'Project 5', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show5' }, order: 4 },
+        { youtubeId: 'YQHsXMglC9A', title: 'Project 6', thumbnail: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298672/pic_1_pyoryf.png', publicId: 'pic_1_pyoryf_show6' }, order: 5 },
       ],
       team: [
-        { name: 'Sumandeep Pandey', role: 'Co-Founder', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t1' }, bio: "The creative force behind Tropixie, Sumandeep is a visionary with a deep love for literature and cinema. He leads the studio's creative direction—from script to concept—bringing unique ideas to life. Prior to Tropixie, he worked as a Motion Graphics (MFX) artist on projects across Hollywood and Bollywood." },
-        { name: 'Sulekha Garai Pandey', role: 'Co-Founder', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t2' }, bio: 'A highly skilled 3D Texturing Artist with 5+ experience, before joining Tropixie, Sulekha worked on multiple national and international projects including Pinocchio and Friends, Bhoot Bandhus, and Roro Aur Hero etc.' },
-        { name: 'Amit Mondal', role: 'Co-Founder', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t3' }, bio: 'Our most senior artist, Amit has over 8 years of experience in 3D modeling and rendering.' },
-        { name: 'Shovon Pal', role: '3D Modeler', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t4' }, bio: 'An energetic and hardworking artist, Shovon creates high-quality models with precision.' },
-        { name: 'Payel Chakraborty', role: '3D Animator', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t5' }, bio: 'A highly skilled and focused animator, Payel excels at solving complex challenges with a calm approach.' },
-        { name: 'Sarmistha Das', role: '3D Animator', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t6' }, bio: 'A positive and hardworking animator, Sarmistha combines strong technical skills with perseverance.' },
-        { name: 'Shilpa Bhunia', role: '3D Rig Artist', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t7' }, bio: 'An experienced and proficient rig artist, Shilpa creates robust rigs for high-quality character animation.' },
+        { name: 'Sumandeep Pandey', role: 'Co-Founder', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t1' }, bio: "The creative force behind Tropixie, Sumandeep is a visionary with a deep love for literature and cinema. He leads the studio's creative direction—from script to concept—bringing unique ideas to life. Prior to Tropixie, he worked as a Motion Graphics (MFX) artist on projects across Hollywood and Bollywood.", order: 0 },
+        { name: 'Sulekha Garai Pandey', role: 'Co-Founder', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t2' }, bio: 'A highly skilled 3D Texturing Artist with 5+ experience, before joining Tropixie, Sulekha worked on multiple national and international projects including Pinocchio and Friends, Bhoot Bandhus, and Roro Aur Hero etc.', order: 1 },
+        { name: 'Amit Mondal', role: 'Co-Founder', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t3' }, bio: 'Our most senior artist, Amit has over 8 years of experience in 3D modeling and rendering.', order: 2 },
+        { name: 'Shovon Pal', role: '3D Modeler', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t4' }, bio: 'An energetic and hardworking artist, Shovon creates high-quality models with precision.', order: 3 },
+        { name: 'Payel Chakraborty', role: '3D Animator', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t5' }, bio: 'A highly skilled and focused animator, Payel excels at solving complex challenges with a calm approach.', order: 4 },
+        { name: 'Sarmistha Das', role: '3D Animator', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t6' }, bio: 'A positive and hardworking animator, Sarmistha combines strong technical skills with perseverance.', order: 5 },
+        { name: 'Shilpa Bhunia', role: '3D Rig Artist', image: { url: 'https://res.cloudinary.com/adityabhakat/image/upload/v1791298784/immg_wblaue.jpg', publicId: 'immg_wblaue_t7' }, bio: 'An experienced and proficient rig artist, Shilpa creates robust rigs for high-quality character animation.', order: 6 },
       ],
       contact: {
         tagline: 'We are building Tropixie with limited resources but endless passion. Your support helps us create new opportunities for fresh talent from humble backgrounds to shine.',
       },
     }
 
-    if (content) {
-      Object.assign(content, payload)
-      await content.save()
-    } else {
-      content = await SiteContent.create(payload)
+    await Promise.all([
+      Hero.deleteMany({}),
+      About.deleteMany({}),
+      Stat.deleteMany({}),
+      Service.deleteMany({}),
+      Showreel.deleteMany({}),
+      Team.deleteMany({}),
+      Contact.deleteMany({}),
+    ])
+
+    const [hero, about, stats, services, showreel, team, contact] = await Promise.all([
+      Hero.create(payload.hero),
+      About.create(payload.about),
+      Stat.insertMany(payload.stats),
+      Service.insertMany(payload.services),
+      Showreel.insertMany(payload.showreel),
+      Team.insertMany(payload.team),
+      Contact.create(payload.contact),
+    ])
+
+    const seeded = {
+      hero: hero.toObject(),
+      about: about.toObject(),
+      stats: stats.map((d) => d.toObject()),
+      services: services.map((d) => d.toObject()),
+      showreel: showreel.map((d) => d.toObject()),
+      team: team.map((d) => d.toObject()),
+      contact: contact.toObject(),
     }
 
-    res.json({ message: 'Content seeded successfully', content })
+    Object.entries(seeded).forEach(([key, val]) => setSectionCache(key, val))
+
+    res.json({ message: 'Content seeded successfully', content: seeded })
   } catch (err) {
     res.status(500).json({ message: 'Seed failed', error: err.message })
   }

@@ -1,18 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useSectionContent } from '../hooks/useSectionContent'
 
 export default function Hero() {
-  const [youtubeId, setYoutubeId] = useState('')
-
-  useEffect(() => {
-    fetch('/api/content')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.hero?.youtubeId) {
-          setYoutubeId(data.hero.youtubeId)
-        }
-      })
-      .catch(() => { }) // silently use defaults
-  }, [])
+  const { data: hero } = useSectionContent('hero', {})
+  const youtubeId = hero?.youtubeId || ''
 
   return (
     <section className="relative w-full aspect-video md:aspect-auto md:min-h-[calc(100vh-80px)] flex items-center overflow-hidden bg-black md:bg-transparent" id="hero">

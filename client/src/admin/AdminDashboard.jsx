@@ -7,6 +7,7 @@ import ServicesAdmin from './sections/ServicesAdmin'
 import ShowreelAdmin from './sections/ShowreelAdmin'
 import TeamAdmin from './sections/TeamAdmin'
 import ContactAdmin from './sections/ContactAdmin'
+import { writeAllSectionsCache } from '../utils/contentCache'
 
 const TABS = [
   { id: 'hero', label: 'Hero', icon: '🖼️' },
@@ -50,9 +51,10 @@ export default function AdminDashboard() {
 
   const fetchContent = async () => {
     try {
-      const res = await fetch('/api/content')
+      const res = await fetch('/api/content?fresh=1', { cache: 'no-store' })
       const data = await res.json()
       setContent(data)
+      writeAllSectionsCache(data)
     } catch (e) {
       console.error('Failed to fetch content', e)
     } finally {

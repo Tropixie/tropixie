@@ -1,22 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { useSectionContent } from '../hooks/useSectionContent'
 
 export default function Contact() {
-  const [tagline, setTagline] = useState('')
+  const { data: contact } = useSectionContent('contact', {})
+  const tagline = contact?.tagline || ''
   const [formData, setFormData] = useState({
     name: '',
     subject: '',
     message: ''
   })
-
-  useEffect(() => {
-    fetch('/api/content')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.contact?.tagline) setTagline(data.contact.tagline)
-      })
-      .catch(() => { })
-  }, [])
 
   const handleChange = (e) => {
     setFormData({

@@ -1,25 +1,16 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useSectionContent } from '../hooks/useSectionContent'
 
 export default function About() {
-  const [aboutData, setAboutData] = useState({ images: [], aboutText: [], whyChooseUsText: [] })
+  const { data: about, isLoading } = useSectionContent('about', {})
+  const aboutData = {
+    images: about?.images || [],
+    aboutText: about?.aboutText || [],
+    whyChooseUsText: about?.whyChooseUsText || [],
+  }
   const [currentSlide, setCurrentSlide] = useState(0)
   const [popupSlide, setPopupSlide] = useState(null)
-
-  useEffect(() => {
-    fetch('/api/content')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.about) {
-          setAboutData({
-            images: data.about.images || [],
-            aboutText: data.about.aboutText || [],
-            whyChooseUsText: data.about.whyChooseUsText || [],
-          })
-        }
-      })
-      .catch(() => { })
-  }, [])
 
   const slideImages = aboutData.images
 
@@ -65,9 +56,17 @@ export default function About() {
                 </div>
 
                 <div className="space-y-3 text-slate-600 font-[var(--font-outfit)] text-xs sm:text-sm leading-relaxed">
-                  {aboutData.aboutText.map((para, i) => (
-                    <p key={i}>{para}</p>
-                  ))}
+                  {isLoading && aboutData.aboutText.length === 0 ? (
+                    <div className="space-y-2.5 animate-pulse">
+                      <div className="h-3.5 bg-slate-200/80 rounded w-full" />
+                      <div className="h-3.5 bg-slate-200/80 rounded w-11/12" />
+                      <div className="h-3.5 bg-slate-200/80 rounded w-4/5" />
+                      <div className="h-3.5 bg-slate-200/80 rounded w-full mt-3" />
+                      <div className="h-3.5 bg-slate-200/80 rounded w-9/12" />
+                    </div>
+                  ) : (
+                    aboutData.aboutText.map((para, i) => <p key={i}>{para}</p>)
+                  )}
                 </div>
               </div>
 
@@ -146,6 +145,8 @@ export default function About() {
                     </div>
                   </div>
                 </div>
+              ) : isLoading ? (
+                <div className="w-full h-full min-h-[300px] sm:min-h-[380px] rounded-2xl bg-white/70 border border-white/80 shadow-[0_8px_30px_rgba(0,0,0,0.04)] animate-pulse" />
               ) : (
                 <div className="w-full h-full min-h-[300px] rounded-2xl bg-white/60 border border-slate-200/80 flex items-center justify-center text-slate-400">
                   No preview images available

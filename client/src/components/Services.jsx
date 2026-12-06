@@ -1,18 +1,10 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useSectionContent } from '../hooks/useSectionContent'
 
 export default function Services() {
-  const [services, setServices] = useState([])
+  const { data: services, isLoading } = useSectionContent('services', [])
   const [selectedService, setSelectedService] = useState(null)
-
-  useEffect(() => {
-    fetch('/api/content')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.services?.length > 0) setServices(data.services)
-      })
-      .catch(() => { })
-  }, [])
 
   useEffect(() => {
     if (selectedService) {
@@ -111,17 +103,34 @@ export default function Services() {
         </div>
 
         {/* Main Services Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
-          {mainServices.map((service, idx) => renderServiceCard(service, idx, false))}
-        </div>
-
-        {/* Individual Row in the Middle for the Last Service (3D Printing) */}
-        {specialService && (
-          <div className="flex justify-center mt-3 sm:mt-4 lg:mt-5">
-            <div className="w-full sm:w-1/2 md:w-1/3 lg:w-1/4 max-w-[360px]">
-              {renderServiceCard(specialService, mainServices.length, true)}
-            </div>
+        {isLoading && services.length === 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="bg-white/70 backdrop-blur-md rounded-2xl p-4 sm:p-5 border border-white/80 shadow-[0_4px_20px_rgba(0,0,0,0.04)] h-48 sm:h-56 animate-pulse flex flex-col items-center justify-center gap-3"
+              >
+                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-slate-200/70" />
+                <div className="h-3.5 w-2/3 bg-slate-200/70 rounded" />
+                <div className="h-3 w-1/3 bg-slate-200/60 rounded" />
+              </div>
+            ))}
           </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5">
+              {mainServices.map((service, idx) => renderServiceCard(service, idx, false))}
+            </div>
+
+            {/* Individual Row in the Middle for the Last Service (3D Printing) */}
+            {specialService && (
+              <div className="flex justify-center mt-3 sm:mt-4 lg:mt-5">
+                <div className="w-full sm:w-1/2 md:w-1/3 lg:w-1/4 max-w-[360px]">
+                  {renderServiceCard(specialService, mainServices.length, true)}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 

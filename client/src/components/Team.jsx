@@ -1,18 +1,10 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useSectionContent } from '../hooks/useSectionContent'
 
 export default function Team() {
-  const [team, setTeam] = useState([])
+  const { data: team, isLoading } = useSectionContent('team', [])
   const [selectedMember, setSelectedMember] = useState(null)
-
-  useEffect(() => {
-    fetch('/api/content')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.team?.length > 0) setTeam(data.team)
-      })
-      .catch(() => { })
-  }, [])
 
   useEffect(() => {
     if (selectedMember) {
@@ -120,20 +112,45 @@ export default function Team() {
             </motion.div>
           </div>
 
-          {/* Row 1: First 3 Team Members (Co-Founders) */}
-          {/* On Mobile: 2 columns with the 3rd centered; On Desktop: 3 columns in 1 row */}
-          {firstRow.length > 0 && (
-            <div className="grid grid-cols-2 md:grid-cols-3 max-w-3xl md:max-w-5xl lg:max-w-6xl xl:max-w-[1100px] mx-auto gap-x-6 sm:gap-x-8 md:gap-x-12 gap-y-7 sm:gap-y-9 md:gap-y-11 mb-7 sm:mb-9 md:mb-11">
-              {firstRow.map((member, idx) => renderMemberCard(member, idx, idx === 2))}
-            </div>
-          )}
+          {isLoading && team.length === 0 ? (
+            <>
+              <div className="grid grid-cols-2 md:grid-cols-3 max-w-3xl md:max-w-5xl lg:max-w-6xl xl:max-w-[1100px] mx-auto gap-x-6 sm:gap-x-8 md:gap-x-12 gap-y-7 sm:gap-y-9 md:gap-y-11 mb-7 sm:mb-9 md:mb-11">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className={`flex flex-col items-center gap-2 animate-pulse ${i === 2 ? 'col-span-2 md:col-span-1' : ''}`}>
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 lg:w-36 lg:h-36 rounded-full bg-slate-200/70 border-4 border-white" />
+                    <div className="h-5 w-28 bg-slate-200/70 rounded-md" />
+                    <div className="h-4 w-20 bg-slate-200/60 rounded-md" />
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 max-w-3xl md:max-w-6xl lg:max-w-7xl xl:max-w-[1550px] mx-auto gap-x-6 sm:gap-x-8 md:gap-x-12 gap-y-7 sm:gap-y-9 md:gap-y-11">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="flex flex-col items-center gap-2 animate-pulse">
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 md:w-32 md:h-32 lg:w-36 lg:h-36 rounded-full bg-slate-200/70 border-4 border-white" />
+                    <div className="h-5 w-28 bg-slate-200/70 rounded-md" />
+                    <div className="h-4 w-20 bg-slate-200/60 rounded-md" />
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Row 1: First 3 Team Members (Co-Founders) */}
+              {/* On Mobile: 2 columns with the 3rd centered; On Desktop: 3 columns in 1 row */}
+              {firstRow.length > 0 && (
+                <div className="grid grid-cols-2 md:grid-cols-3 max-w-3xl md:max-w-5xl lg:max-w-6xl xl:max-w-[1100px] mx-auto gap-x-6 sm:gap-x-8 md:gap-x-12 gap-y-7 sm:gap-y-9 md:gap-y-11 mb-7 sm:mb-9 md:mb-11">
+                  {firstRow.map((member, idx) => renderMemberCard(member, idx, idx === 2))}
+                </div>
+              )}
 
-          {/* Row 2: Next 4 Team Members */}
-          {/* On Mobile: 2 columns; On Desktop: 4 columns in 1 row */}
-          {secondRow.length > 0 && (
-            <div className="grid grid-cols-2 md:grid-cols-4 max-w-3xl md:max-w-6xl lg:max-w-7xl xl:max-w-[1550px] mx-auto gap-x-6 sm:gap-x-8 md:gap-x-12 gap-y-7 sm:gap-y-9 md:gap-y-11">
-              {secondRow.map((member, idx) => renderMemberCard(member, idx + 3, false))}
-            </div>
+              {/* Row 2: Next 4 Team Members */}
+              {/* On Mobile: 2 columns; On Desktop: 4 columns in 1 row */}
+              {secondRow.length > 0 && (
+                <div className="grid grid-cols-2 md:grid-cols-4 max-w-3xl md:max-w-6xl lg:max-w-7xl xl:max-w-[1550px] mx-auto gap-x-6 sm:gap-x-8 md:gap-x-12 gap-y-7 sm:gap-y-9 md:gap-y-11">
+                  {secondRow.map((member, idx) => renderMemberCard(member, idx + 3, false))}
+                </div>
+              )}
+            </>
           )}
 
         </div>
